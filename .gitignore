@@ -1,0 +1,33 @@
+# 缂傛牞鐦ф禍褏澧?__pycache__/
+*.py[cod]
+*.spec
+build/
+build_tmp/
+_runtime_tmp/
+_probe_dist/
+_probe_build/
+_pb/
+_tb/
+_of/
+_ofb/
+_bt/
+
+# 缂冩垿銆夐崘鍛サ濡€虫健閿涘牏鏁?tools/gen_web_page.py 閻㈢喐鍨氶敍?web_page.py
+
+# 濞村鐦稉瀛樻閺傚洣娆?_*.png
+_*.log
+_*.txt
+!tests/README.md
+
+# 缂傛牞绶崳?.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# 閺堫剙婀撮柊宥囩枂
+*.env
+.env.local
+
+# 打包产物：用 GitHub Releases 分发，不放进 git
+dist/
