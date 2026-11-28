@@ -402,8 +402,9 @@ class ViewerClient:
         try:
             data = json.dumps(self.hub.roster(), ensure_ascii=False).encode("utf-8")
             self._send(1, data)
-        except Exception:
-            pass
+        except Exception as e:
+            if VERBOSE:
+                print(f"[!] 推送名册失败：{e!r}", file=sys.stderr)
 
     def close(self):
         if not self.alive:

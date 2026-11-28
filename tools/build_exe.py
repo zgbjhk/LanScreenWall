@@ -26,9 +26,10 @@ DIST = os.path.join(HERE, "dist")
 
 TARGETS = [
     ("监控端", "局域网屏幕墙-监控端", "monitor_gui.py",
-     ["viewer.py", "web_page.py", "netinfo.py"]),
+     ["viewer.py", "web_page.py", "netinfo.py", "applog.py", "single.py",
+      "settings.py"]),
     ("被控端", "局域网屏幕墙-被控端", "agent_gui.py",
-     ["netinfo.py", "netscan.py"]),
+     ["netinfo.py", "netscan.py", "applog.py", "single.py", "settings.py"]),
 ]
 
 

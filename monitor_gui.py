@@ -35,6 +35,28 @@ try:
 except Exception:
     HAS_PIL = False
 
+try:
+    import applog
+except Exception:          # 日志模块缺失时退化为空实现，不能影响主程序
+    class applog:          # type: ignore
+        @staticmethod
+        def info(msg): pass
+
+        @staticmethod
+        def warn(msg): pass
+
+        @staticmethod
+        def error(msg, exc=None): pass
+
+        @staticmethod
+        def tail(n=200): return "（日志模块未加载）"
+
+        @staticmethod
+        def set_enabled(flag): pass
+
+        @staticmethod
+        def log_path(): return ""
+
 
 # --------------------------------------------------------------------------- #
 # WebSocket 客户端（标准库实现）
@@ -203,8 +225,22 @@ class MonitorApp:
     def __init__(self, root):
         self.root = root
         self.root.title(f"局域网屏幕墙 · 监控端 v{VERSION}")
-        self.root.geometry("1280x800")
+        # 恢复上次的窗口大小和位置（首次运行用默认值）
+        try:
+            import settings as cfg
+            geo = cfg.get("monitor_geometry")
+            maximized = cfg.get("monitor_maximized", False)
+        except Exception:
+            geo, maximized = None, False
+        self.root.geometry(geo or "1280x800")
         self.root.minsize(880, 560)
+        self._start_maximized = bool(maximized)
+        # 恢复上次的列数偏好（0=自动）
+        try:
+            import settings as cfg0
+            self.cols_pref = int(cfg0.get("monitor_cols", 0) or 0)
+        except Exception:
+            self.cols_pref = 0
         self.root.configure(bg="#0b0e14")
 
         self.tiles = {}
@@ -215,7 +251,6 @@ class MonitorApp:
         self.need_pwd = False
         self.server = None
         self.sharers = []
-        self.cols_pref = 0
         self.focused = None
         self.paused = False
         self.queue = queue.Queue()
@@ -232,6 +267,12 @@ class MonitorApp:
         self._ask_on_start = True
 
     def ask_start_later(self):
+        # 恢复上次的最大化状态（窗口尺寸已在上面的 geometry 里恢复）
+        if getattr(self, "_start_maximized", False):
+            try:
+                self.root.state("zoomed")
+            except Exception:
+                pass
         if self._ask_on_start:
             self.root.after(400, self.ask_start)
 
@@ -306,6 +347,12 @@ class MonitorApp:
             self.status, text="单击放大 · 双击全屏 · Esc 返回",
             bg="#10151e", fg="#5d6b82", font=("Microsoft YaHei UI", 8))
         self.lbl_tip.pack(side="right", padx=12)
+        # 出问题时能自己看一眼日志，不用求人
+        self.lbl_log = tk.Label(self.status, text="查看日志", bg="#10151e",
+                                fg="#5d6b82", font=("Microsoft YaHei UI", 8),
+                                cursor="hand2")
+        self.lbl_log.pack(side="right", padx=(0, 10))
+        self.lbl_log.bind("<Button-1>", lambda e: self.show_log())
 
         self.body = tk.Frame(self.root, bg="#0b0e14")
         self.body.pack(side="top", fill="both", expand=True, padx=10, pady=10)
@@ -600,6 +647,7 @@ class MonitorApp:
         except Exception as e:
             self.render_errors = getattr(self, "render_errors", 0) + 1
             if self.render_errors <= 3:
+                applog.error("渲染画面失败", e)
                 print("渲染失败:", repr(e), file=sys.stderr)
 
     def _set_status(self, text):
@@ -658,8 +706,8 @@ class MonitorApp:
             else:
                 self.btn_clean.config(state="disabled", fg="#4a5a72",
                                       text="清除离线")
-        except Exception:
-            pass
+        except Exception as e:
+            applog.error("更新清除离线按钮状态失败", e)
 
         if items:
             self.empty.pack_forget()
@@ -758,6 +806,11 @@ class MonitorApp:
             active = (k == n)
             b.config(bg="#3d8bfd" if active else "#141922",
                      fg="#ffffff" if active else "#8b9bb4")
+        try:
+            import settings as cfg
+            cfg.put("monitor_cols", n)
+        except Exception:
+            pass
         self.relayout()
 
     def relayout(self):
@@ -903,6 +956,45 @@ class MonitorApp:
         elif self.root.attributes("-fullscreen"):
             self.root.attributes("-fullscreen", False)
 
+    # ---------------- 日志窗口 ----------------
+    def show_log(self):
+        """日志查看窗。出画面问题时用户能自己先看一眼。"""
+        win = tk.Toplevel(self.root)
+        win.title("运行日志")
+        win.geometry("900x520")
+        win.configure(bg="#0b0e14")
+        path = applog.log_path()
+        bar = tk.Frame(win, bg="#10151e")
+        bar.pack(side="top", fill="x")
+        tk.Label(bar, text=f"日志文件：{path}", bg="#10151e", fg="#8b9bb4",
+                 font=("Microsoft YaHei UI", 8), anchor="w").pack(
+            side="left", padx=10, pady=6)
+        txt = tk.Text(win, bg="#0e131c", fg="#c9d5e5", insertbackground="#e6edf7",
+                      relief="flat", wrap="none", font=("Consolas", 9))
+        txt.pack(fill="both", expand=True, padx=8, pady=8)
+        txt.insert("1.0", applog.tail(500) or "（还没有日志）")
+        txt.see("end")
+
+        def refresh():
+            txt.delete("1.0", "end")
+            txt.insert("1.0", applog.tail(500) or "（还没有日志）")
+            txt.see("end")
+
+        def open_dir():
+            try:
+                os.startfile(os.path.dirname(path))
+            except Exception:
+                pass
+
+        tk.Button(bar, text="刷新", command=refresh, bg="#1b2230", fg="#9ecbff",
+                  relief="flat", bd=0, padx=12, pady=3,
+                  font=("Microsoft YaHei UI", 8), cursor="hand2").pack(
+            side="right", padx=(0, 10), pady=4)
+        tk.Button(bar, text="打开文件夹", command=open_dir, bg="#1b2230",
+                  fg="#9ecbff", relief="flat", bd=0, padx=12, pady=3,
+                  font=("Microsoft YaHei UI", 8), cursor="hand2").pack(
+            side="right", padx=(0, 6), pady=4)
+
     # ---------------- 退出 ----------------
     def on_close(self):
         self.stop_flag = True
@@ -913,6 +1005,17 @@ class MonitorApp:
             pass
         if self.server:
             self.server.stop()
+        # 记住窗口状态，下次打开还是这个大小和位置
+        try:
+            import settings as settings_mod
+            state = settings_mod.geometry_str(self.root)
+            settings_mod.put_many({
+                "monitor_geometry": state.get("geometry"),
+                "monitor_maximized": state.get("maximized", False),
+                "monitor_cols": self.cols_pref,
+            })
+        except Exception as e:
+            applog.warn(f"保存窗口状态失败：{e}")
         self.root.destroy()
 
     # ---------------- 自检 // 截图 ----------------
@@ -985,6 +1088,9 @@ def main():
     autostart = False
     diag = False
     argv = sys.argv[1:]
+    # 只有显式 --allow-multi 才跳过单实例检查（供自动化测试多开）。
+    # 注意不能按 --autostart 跳过：那是正常的开机自启用法，照样要防重复。
+    allow_multi = "--allow-multi" in argv
     i = 0
     while i < len(argv):
         a = argv[i]
@@ -1005,6 +1111,22 @@ def main():
             i += 1
             pwd = argv[i]
         i += 1
+
+    # 单实例检查：重复双击时把已有窗口叫到前台，而不是再开一个
+    # （两个监控端抢同一端口必然失败，用户只会看到一个看不懂的报错）
+    if not allow_multi:
+        try:
+            import single
+            ok, existed = single.acquire("LanScreenWall-Monitor")
+            if not ok:
+                if not single.bring_to_front("监控端"):
+                    r = tk.Tk()
+                    r.withdraw()
+                    messagebox.showinfo("已经在运行",
+                                        "局域网屏幕墙 · 监控端 已经在运行中。")
+                return
+        except Exception as e:
+            applog.warn(f"单实例检查失败，继续启动：{e}")
 
     root = tk.Tk()
     try:

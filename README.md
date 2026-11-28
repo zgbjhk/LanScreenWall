@@ -76,6 +76,9 @@ python tools/build_exe.py
 | `清除离线` | 一键清掉所有离线设备 |
 | `暂停` | 冻结刷新（仍在后台收数据） |
 | `全屏` 或 `F11` | 整个窗口全屏 |
+| `查看日志` | 打开运行日志，排查问题时用 |
+
+窗口大小、位置和列数偏好会被记住，下次打开还是上次的样子。
 
 ## 被控端设置项
 
@@ -174,13 +177,16 @@ LanScreenWall/
 ├─ sharer.py                      命令行版被控端（无界面，适合批量部署）
 ├─ netinfo.py                     网卡掩码解析、广播地址计算
 ├─ netscan.py                     网段扫描
+├─ applog.py                      日志（替代静默吞异常）
+├─ single.py                      单实例检测、窗口唤起
+├─ settings.py                    界面状态持久化
 ├─ web/index.html                 网页版界面（单文件，无外部依赖）
 ├─ tools/                         构建工具
 │  ├─ build_exe.py                一键打包两个 exe
 │  ├─ gen_web_page.py             把网页内嵌进 exe
 │  ├─ verify_exe.py               端到端验证 exe
 │  └─ wincap.py                   窗口截图工具
-├─ tests/                         自动化测试（22 个）
+├─ tests/                         自动化测试
 └─ docs/                          截图
 ```
 
@@ -243,6 +249,25 @@ python tests/_test_remove.py
 - **帧率上限约 25fps**（1920宽），受 GDI 抓屏限制
 - GPU 硬件捕获（DXGI）已实现但**默认关闭**，实测封装后反而比 GDI 慢
 - 杀毒软件可能误报 PyInstaller 打包的 exe，加白名单即可
+
+## 故障排查
+
+出问题时先点界面底部的 **「查看日志」**，日志位置：
+
+```
+%LOCALAPPDATA%\LanScreenWall\logs\app.log
+```
+
+常见问题会记录在这里，例如：
+
+```
+2026-11-28 13:27:32 [ERROR] 渲染画面失败 :: ValueError: ...
+2026-11-28 13:27:32 [WARN] 上报分辨率失败: ConnectionResetError: ...
+```
+
+超过 2MB 会自动滚动，只保留最近一份备份。
+
+配置文件在同一目录下的 `settings.json`，记录窗口大小、列数偏好等。
 
 ## 安全说明
 

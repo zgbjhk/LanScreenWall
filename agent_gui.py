@@ -33,6 +33,28 @@ try:
 except Exception:
     HAS_PIL = False
 
+try:
+    import applog
+except Exception:          # 日志模块缺失时退化为空实现，不能影响主程序
+    class applog:          # type: ignore
+        @staticmethod
+        def info(msg): pass
+
+        @staticmethod
+        def warn(msg): pass
+
+        @staticmethod
+        def error(msg, exc=None): pass
+
+        @staticmethod
+        def tail(n=200): return "（日志模块未加载）"
+
+        @staticmethod
+        def set_enabled(flag): pass
+
+        @staticmethod
+        def log_path(): return ""
+
 
 # --------------------------------------------------------------------------- #
 # 抓屏
@@ -652,11 +674,56 @@ class AgentApp:
                              cursor="hand2", pady=9)
         self.btn.pack(padx=22, fill="x")
 
-        tk.Label(root, text=f"本机名称：{self.name}", bg="#0b0e14", fg="#5d6b82",
-                 font=("Microsoft YaHei UI", 8)).pack(pady=(12, 0))
+        bottom = tk.Frame(root, bg="#0b0e14")
+        bottom.pack(pady=(12, 0))
+        tk.Label(bottom, text=f"本机名称：{self.name}", bg="#0b0e14",
+                 fg="#5d6b82", font=("Microsoft YaHei UI", 8)).pack(side="left")
+        # 出问题时能自己看日志
+        lg = tk.Label(bottom, text="  查看日志", bg="#0b0e14", fg="#4a7ab5",
+                      font=("Microsoft YaHei UI", 8), cursor="hand2")
+        lg.pack(side="left")
+        lg.bind("<Button-1>", lambda e: self.show_log())
 
     def log(self, state, detail, color):
         self.status_queue.put((state, detail, color))
+
+    def show_log(self):
+        """日志查看窗：画面异常时用户能自己先看一眼，不用猜。"""
+        win = tk.Toplevel(self.root)
+        win.title("运行日志")
+        win.geometry("880x480")
+        win.configure(bg="#0b0e14")
+        path = applog.log_path()
+        bar = tk.Frame(win, bg="#10151e")
+        bar.pack(side="top", fill="x")
+        tk.Label(bar, text=f"日志文件：{path}", bg="#10151e", fg="#8b9bb4",
+                 font=("Microsoft YaHei UI", 8), anchor="w").pack(
+            side="left", padx=10, pady=6)
+        txt = tk.Text(win, bg="#0e131c", fg="#c9d5e5", insertbackground="#e6edf7",
+                      relief="flat", wrap="none", font=("Consolas", 9))
+        txt.pack(fill="both", expand=True, padx=8, pady=8)
+        txt.insert("1.0", applog.tail(500) or "（还没有日志）")
+        txt.see("end")
+
+        def refresh():
+            txt.delete("1.0", "end")
+            txt.insert("1.0", applog.tail(500) or "（还没有日志）")
+            txt.see("end")
+
+        def open_dir():
+            try:
+                os.startfile(os.path.dirname(path))
+            except Exception:
+                pass
+
+        tk.Button(bar, text="刷新", command=refresh, bg="#1b2230", fg="#9ecbff",
+                  relief="flat", bd=0, padx=12, pady=3,
+                  font=("Microsoft YaHei UI", 8), cursor="hand2").pack(
+            side="right", padx=(0, 10), pady=4)
+        tk.Button(bar, text="打开文件夹", command=open_dir, bg="#1b2230",
+                  fg="#9ecbff", relief="flat", bd=0, padx=12, pady=3,
+                  font=("Microsoft YaHei UI", 8), cursor="hand2").pack(
+            side="right", padx=(0, 6), pady=4)
 
     def _on_color_change(self):
         """共享过程中切换彩/灰立即生效。"""
@@ -812,14 +879,21 @@ class AgentApp:
     def _pump(self):
         if self.stop_flag:
             return
+        # 只吞“队列空”这个预期情况；界面异常要记日志，不能一起吞掉
         try:
             while True:
                 state, detail, color = self.status_queue.get_nowait()
                 self.lbl_state.config(text=state, fg=color)
                 self.lbl_detail.config(text=detail)
-        except Exception:
+        except queue.Empty:
             pass
-        self.root.after(150, self._pump)
+        except Exception as e:
+            applog.error("更新状态栏失败", e)
+        try:
+            self.root.after(150, self._pump)
+        except tk.TclError:
+            # 窗口已销毁（正常退出路径），停掉定时器即可
+            pass
 
     def toggle(self):
         if self.sharing:
@@ -1015,8 +1089,8 @@ class AgentApp:
                     try:
                         pusher.send(2, json.dumps(
                             {"w": w, "h": h}).encode("utf-8"))
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        applog.warn(f"上报分辨率失败: {type(e).__name__}: {e}")
                 time.sleep(max(0.0, 1.0 / max(1, fps)
                                - (time.perf_counter() - t0)))
             except PermissionError:
@@ -1127,6 +1201,24 @@ def main():
         elif a == "--gray":
             cli_gray = True
         i += 1
+
+    # 单实例检查：重复双击会导致两个进程抢同一块屏幕，
+    # 监控端会看到两个同名设备、各占一半帧率。
+    if "--allow-multi" not in sys.argv:
+        try:
+            import single
+            ok, existed = single.acquire("LanScreenWall-Agent")
+            if not ok:
+                if not single.bring_to_front("被控端"):
+                    rr = tk.Tk()
+                    rr.withdraw()
+                    messagebox.showinfo(
+                        "已经在运行",
+                        "局域网屏幕墙 · 被控端 已经在运行中。\n"
+                        "如果窗口找不到了，请到任务栏查看。")
+                return
+        except Exception as e:
+            applog.warn(f"单实例检查失败，继续启动：{e}")
 
     root = tk.Tk()
     try:

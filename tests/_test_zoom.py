@@ -21,12 +21,12 @@ def main():
     time.sleep(1)
     mon = subprocess.Popen(
         [sys.executable, os.path.join(ROOT, "monitor_gui.py"),
-         "--autostart", "--port", str(PORT)],
+         "--autostart", "--allow-multi", "--port", str(PORT)],
         cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(7)
     ag = subprocess.Popen(
         [sys.executable, os.path.join(ROOT, "agent_gui.py"),
-         "--autostart", "--host", "127.0.0.1", "--port", str(PORT + 1),
+         "--autostart", "--allow-multi", "--host", "127.0.0.1", "--port", str(PORT + 1),
          "--fps", "15", "--width", "1920"],
         cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(9)

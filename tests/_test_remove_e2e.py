@@ -32,7 +32,7 @@ def main():
     time.sleep(1)
 
     mon = subprocess.Popen([PY, os.path.join(ROOT, "monitor_gui.py"),
-                            "--autostart", "--port", "8080"],
+                            "--autostart", "--allow-multi", "--port", "8080"],
                            cwd=ROOT, stdout=subprocess.DEVNULL,
                            stderr=subprocess.DEVNULL)
     time.sleep(7)

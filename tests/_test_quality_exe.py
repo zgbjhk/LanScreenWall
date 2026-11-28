@@ -26,14 +26,14 @@ def main():
     kill()
     time.sleep(1.5)
 
-    mon = subprocess.Popen([MON, "--autostart", "--port", str(PORT)],
+    mon = subprocess.Popen([MON, "--autostart", "--allow-multi", "--port", str(PORT)],
                            cwd=os.path.dirname(MON),
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(8)
 
     print("启动被控端（默认设置，应自动选 1920 宽 / q75）…")
     ag = subprocess.Popen(
-        [AGT, "--autostart", "--host", "127.0.0.1", "--port", str(PORT + 1),
+        [AGT, "--autostart", "--allow-multi", "--host", "127.0.0.1", "--port", str(PORT + 1),
          "--fps", "15"],
         cwd=os.path.dirname(AGT), env=dict(os.environ, LSW_NAME="画质验收"),
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -67,12 +67,15 @@ def main():
         from PIL import Image
         im = Image.open(io.BytesIO(frames[-1]))
         im.load()
+        kb = len(frames[-1]) / 1024
         print(f"  实际画面分辨率: {im.width}x{im.height}  "
-              f"帧大小 {len(frames[-1]) / 1024:.0f} KB")
+              f"帧大小 {kb:.0f} KB")
         if im.width < 1600:
             fail.append(f"分辨率太低({im.width})")
-        if len(frames[-1]) < 150 * 1024:
-            fail.append("帧太小，质量可能不够")
+        # 帧大小与屏幕内容强相关（纯色桌面可能只有几十 KB），
+        # 只做一个宽松下限，避免误判。
+        if kb < 40:
+            fail.append(f"帧过小({kb:.0f}KB)，可能画面异常")
     else:
         fail.append("没收到画面")
 

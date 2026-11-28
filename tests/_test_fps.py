@@ -79,7 +79,7 @@ def main():
     print("启动监控端（python 版）…")
     mon = subprocess.Popen(
         [sys.executable, os.path.join(ROOT, "monitor_gui.py"),
-         "--autostart", "--port", str(PORT)],
+         "--autostart", "--allow-multi", "--port", str(PORT)],
         cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     time.sleep(6)
 
@@ -87,7 +87,7 @@ def main():
     for fps_label, fps_val in (("省流量 5fps", 5), ("流畅 15fps", 15), ("极致 25fps", 25)):
         ag = subprocess.Popen(
             [sys.executable, os.path.join(ROOT, "agent_gui.py"),
-             "--autostart", "--host", "127.0.0.1", "--port", str(PORT + 1),
+             "--autostart", "--allow-multi", "--host", "127.0.0.1", "--port", str(PORT + 1),
              "--fps", str(fps_val), "--keep"],
             cwd=ROOT, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         time.sleep(5)

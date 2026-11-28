@@ -40,7 +40,7 @@ def main():
 
     print("=== 1) exe 启动速度 ===")
     t0 = time.time()
-    mon = subprocess.Popen([MON, "--autostart", "--port", str(PORT)],
+    mon = subprocess.Popen([MON, "--autostart", "--allow-multi", "--port", str(PORT)],
                            cwd=os.path.dirname(MON),
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     up = None
@@ -56,7 +56,7 @@ def main():
     time.sleep(2)
     print("\n=== 2) 单路 15fps 是否达标 ===")
     ag = subprocess.Popen(
-        [AGT, "--autostart", "--host", "127.0.0.1", "--port", str(PORT + 1),
+        [AGT, "--autostart", "--allow-multi", "--host", "127.0.0.1", "--port", str(PORT + 1),
          "--fps", "15", "--width", "1280"],
         cwd=os.path.dirname(AGT), env=dict(os.environ, LSW_NAME="验收机"),
         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
